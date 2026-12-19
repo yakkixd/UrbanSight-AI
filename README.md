@@ -14,9 +14,9 @@
 ## 🌟 Key Features
 
 ### 1. 🗺️ Interactive Dashboard
-- **District-Level Insights**: Explore a dynamic map of India with district-wise analysis.
-- **Risk Assessment**: Visual "Safety Scores" and "Sprawl Risk" heatmaps powered by geospatial data.
-- **Drill-Down Capability**: Click on any district (e.g., *Agra*, *Bangalore*) to view localized stats.
+- **District-Level Insights**: Explore a centroid risk map of India with district-wise analysis.
+- **Risk Assessment**: District risk scoring and ranking from geospatial indicators.
+- **Drill-Down Capability**: Pick any district (e.g., *Agra*, *Bangalore*) from the selector to view localized stats and side-by-side comparison.
 
 ### 2. 🛰️ Spectral Analysis
 - **NDVI (Green Cover)**: Quantifies vegetation density to monitor deforestation and green spaces.
@@ -41,17 +41,17 @@ The core geospatial boundaries for this project are sourced from the **IndiaAI D
 > Due to file size limits, the shapefiles are not stored in this repository. 
 > 1. Download the shapefile from the link above.
 > 2. Extract the files (`.shp`, `.shx`, `.dbf`, etc.).
-> 3. Place them in the `urban_sprawl_project/data/` directory.
-> 4. Rename the main file to `district.shp` (or ensure the code points to your filename).
+> 3. Place them in the `data/` directory at the project root.
+> 4. Rename the main file to `district.shp`. To use another location, set `URBANSIGHT_SHAPEFILE=/path/to/district.shp`.
 
 ---
 
 ## 🛠️ Tech Stack
 
 - **Core**: Python 3.9+
-- **Geospatial**: `geopandas`, `rasterio`, `shapely`, `folium`
+- **Geospatial**: `geopandas`, `rasterio`, `shapely`
 - **Satellite Data**: `pystac-client`, `planetary-computer` (Microsoft)
-- **Visualization**: `streamlit`, `matplotlib`, `streamlit-folium`
+- **Visualization**: `streamlit`, `altair`, `matplotlib`
 - **Data Processing**: `pandas`, `numpy`, `scipy`
 
 ---
@@ -67,7 +67,7 @@ The core geospatial boundaries for this project are sourced from the **IndiaAI D
 1. **Clone the Repository**
    ```bash
    git clone https://github.com/yakkixd/UrbanSight-AI.git
-   cd urban_sprawl_project
+   cd UrbanSight-AI
    ```
 
 2. **Install Dependencies**
@@ -78,7 +78,7 @@ The core geospatial boundaries for this project are sourced from the **IndiaAI D
 3. **Prepare Data**
    Ensure your `data/` directory looks like this:
    ```
-   urban_sprawl_project/
+   UrbanSight-AI/
    ├── data/
    │   ├── district.shp  <-- REQUIRED
    │   ├── district.shx
@@ -90,6 +90,38 @@ The core geospatial boundaries for this project are sourced from the **IndiaAI D
    ```bash
    streamlit run src/app.py
    ```
+
+### Configuration
+All settings are optional environment variables:
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `URBANSIGHT_SHAPEFILE` | `data/district.shp` | District boundary shapefile |
+| `URBANSIGHT_STATS_PATH` | `src/district_stats.csv` | District NDVI/NDBI/risk statistics |
+| `URBANSIGHT_DATA_DIR` | `data/` | Default data directory |
+| `URBANSIGHT_DATE_RANGE` | `2023-01-01/2023-05-30` | Default Sentinel-2 search window |
+| `URBANSIGHT_CLOUD_COVER` | `10` | Maximum cloud cover (%) |
+| `URBANSIGHT_SCALE` | `0.2` | Downscale factor for raster reads |
+
+### Command-line scan
+```bash
+python src/analysis.py --district Mahesana --out output --date-range 2023-01-01/2023-05-30
+```
+
+### Tests
+```bash
+python -m unittest discover -s tests -v
+```
+
+### Data notes and limitations
+- `src/district_stats.csv` is a single-period snapshot; duplicate district names (for example
+  Aurangabad, Bilaspur) are averaged because the file has no state column. Blank rows are dropped.
+- The sprawl risk score is a 0-100 composite supplied in the CSV. Its exact component weights are
+  not recorded in this repository and should be documented when the batch scoring pipeline is added.
+- Satellite scans currently do not mask clouds; add Sentinel-2 SCL cloud masking before relying
+  on live scan values for reporting.
+- Trend and forecast charts were removed because no historical data exists; the dashboard only
+  shows measured values and district rankings.
 
 ---
 
