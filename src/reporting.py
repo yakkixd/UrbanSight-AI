@@ -1,96 +1,129 @@
+import math
+from datetime import date
+
 from fpdf import FPDF
-import tempfile
+
+METHODOLOGY_NOTES = [
+    "NDVI = (NIR - Red) / (NIR + Red); higher values indicate denser vegetation.",
+    "NDBI = (SWIR - NIR) / (SWIR + NIR); higher values indicate more built-up surface.",
+    "Sprawl risk is a 0-100 district composite score from the upstream statistics file; "
+    "higher values mean more built-up pressure on vegetation.",
+    "Values come from Sentinel-2 L2A surface reflectance over the district boundary. "
+    "Cloud masking and multi-year trend validation are not yet included.",
+]
+
+
+def _latin1(text):
+    return str(text).encode("latin-1", "replace").decode("latin-1")
+
+
+def _num(value, fmt, default="N/A"):
+    try:
+        val = float(value)
+    except (TypeError, ValueError):
+        return default
+    if not math.isfinite(val):
+        return default
+    return format(val, fmt)
+
 
 class DistrictReport(FPDF):
     def header(self):
-        self.set_font('Helvetica', 'B', 15)
+        self.set_font("Helvetica", "B", 15)
         self.set_text_color(50, 50, 50)
-        self.cell(0, 10, 'UrbanSight AI - District Analysis Report', 0, 1, 'C')
+        self.cell(0, 10, "UrbanSight AI - District Analysis Report", 0, 1, "C")
         self.ln(5)
 
     def footer(self):
         self.set_y(-15)
-        self.set_font('Helvetica', 'I', 8)
+        self.set_font("Helvetica", "I", 8)
         self.set_text_color(128, 128, 128)
-        self.cell(0, 10, f'Page {self.page_no()}', 0, 0, 'C')
+        self.cell(0, 10, f"Page {self.page_no()}", 0, 0, "C")
 
     def chapter_title(self, label):
-        self.set_font('Helvetica', 'B', 12)
+        self.set_font("Helvetica", "B", 12)
+        self.set_text_color(30, 30, 30)
         self.set_fill_color(240, 240, 240)
-        self.cell(0, 10, label, 0, 1, 'L', 1)
+        self.cell(0, 10, _latin1(label), 0, 1, "L", 1)
         self.ln(4)
 
     def chapter_body(self, body):
-        self.set_font('Helvetica', '', 11)
-        self.multi_cell(0, 6, body)
+        self.set_font("Helvetica", "", 11)
+        self.set_text_color(40, 40, 40)
+        self.multi_cell(0, 6, _latin1(body))
         self.ln()
 
-def generate_pdf(district_name, stats, insights):
+
+def generate_pdf(district_name, stats, insights, metadata=None):
     """
     Generates a PDF report for a specific district.
-    
+
     Args:
         district_name (str): Name of the district.
-        stats (dict): Dictionary containing numerical stats (NDVI, NDBI, risk).
+        stats (dict): Numerical stats (NDVI, NDBI, risk) plus optional description keys.
         insights (list): List of string insights or bullets.
-        
+        metadata (dict | None): Optional provenance such as date range or generated date.
+
     Returns:
         bytes: PDF content as bytes.
     """
     pdf = DistrictReport()
+    pdf.set_auto_page_break(auto=True, margin=18)
     pdf.add_page()
-    
-    # Title Section
-    pdf.set_font('Helvetica', 'B', 16)
-    pdf.cell(0, 10, f'Report for Sector: {district_name}', 0, 1)
+
+    pdf.set_font("Helvetica", "B", 16)
+    pdf.cell(0, 10, _latin1(f"Report for District: {district_name}"), 0, 1)
     pdf.ln(5)
-    
-    # Key Metrics
-    pdf.chapter_title('Key Environmental Metrics')
-    
-    pdf.set_font('Helvetica', '', 11)
-    # create a simple table-like structure using cells
+
+    pdf.chapter_title("Key Environmental Metrics")
+
     col_width = pdf.w / 4
-    
-    pdf.set_font('Helvetica', 'B', 11)
-    pdf.cell(col_width, 10, 'Metric', 1)
-    pdf.cell(col_width, 10, 'Value', 1)
-    pdf.cell(col_width*2, 10, 'Interpretation', 1)
-    pdf.ln()
-    
-    pdf.set_font('Helvetica', '', 11)
-    
-    # NDVI Row
-    pdf.cell(col_width, 10, 'Mean NDVI', 1)
-    pdf.cell(col_width, 10, f"{stats.get('mean_ndvi', 0):.2f}", 1)
-    pdf.cell(col_width*2, 10, stats.get('ndvi_desc', 'N/A'), 1)
+    pdf.set_font("Helvetica", "B", 11)
+    pdf.cell(col_width, 10, "Metric", 1)
+    pdf.cell(col_width, 10, "Value", 1)
+    pdf.cell(col_width * 2, 10, "Interpretation", 1)
     pdf.ln()
 
-    # NDBI Row
-    pdf.cell(col_width, 10, 'Mean NDBI', 1)
-    pdf.cell(col_width, 10, f"{stats.get('mean_ndbi', 0):.2f}", 1)
-    pdf.cell(col_width*2, 10, stats.get('ndbi_desc', 'N/A'), 1)
-    pdf.ln()
+    pdf.set_font("Helvetica", "", 11)
+    rows = [
+        ("Mean NDVI", _num(stats.get("mean_ndvi"), ".2f"), stats.get("ndvi_desc", "N/A")),
+        ("Mean NDBI", _num(stats.get("mean_ndbi"), ".2f"), stats.get("ndbi_desc", "N/A")),
+        ("Sprawl Risk", _num(stats.get("sprawl_risk"), ".1f"), stats.get("risk_desc", "N/A")),
+    ]
+    for label, value, desc in rows:
+        pdf.cell(col_width, 10, _latin1(label), 1)
+        pdf.cell(col_width, 10, _latin1(value), 1)
+        pdf.cell(col_width * 2, 10, _latin1(desc), 1)
+        pdf.ln()
 
-    # Risk Row
-    pdf.cell(col_width, 10, 'Sprawl Risk', 1)
-    pdf.cell(col_width, 10, f"{stats.get('sprawl_risk', 0):.1f}%", 1)
-    pdf.cell(col_width*2, 10, stats.get('risk_desc', 'N/A'), 1)
-    pdf.ln()
-    
     pdf.ln(10)
-    
-    # Insights Section
-    pdf.chapter_title('AI Analysis & Projections')
+
+    pdf.chapter_title("Analysis Summary")
+    pdf.set_font("Helvetica", "", 11)
     for insight in insights:
-        pdf.cell(5) # indent
-        pdf.cell(0, 6, f"- {insight}", 0, 1)
-    
-    pdf.ln(10)
-    pdf.set_font('Helvetica', 'I', 10)
-    pdf.write(5, "This report was auto-generated by UrbanSight AI. Data derived from Sentinel-2 satellite telemetry.")
-    
-    # Output to bytes
-    # Output to bytes - FPDF 'S' returns a string (latin-1 like) in standard fpdf
-    # We need to encode it to bytes for streamlit
-    return pdf.output(dest='S').encode('latin-1')
+        pdf.multi_cell(0, 6, _latin1(f"- {insight}"))
+    pdf.ln(6)
+
+    pdf.chapter_title("Methodology & Data Notes")
+    for note in METHODOLOGY_NOTES:
+        pdf.multi_cell(0, 6, _latin1(f"- {note}"))
+    pdf.ln(6)
+
+    meta = {"Generated": date.today().isoformat()}
+    if metadata:
+        meta.update(metadata)
+    pdf.set_font("Helvetica", "I", 9)
+    for key, value in meta.items():
+        pdf.multi_cell(0, 5, _latin1(f"{key}: {value}"))
+    pdf.ln(4)
+    pdf.multi_cell(
+        0,
+        5,
+        _latin1(
+            "This report was auto-generated by UrbanSight AI. "
+            "Data derived from Sentinel-2 satellite imagery and district statistics."
+        ),
+    )
+
+    out = pdf.output(dest="S")
+    return out.encode("latin-1") if isinstance(out, str) else bytes(out)

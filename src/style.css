@@ -1,5 +1,4 @@
 /* Global Settings */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
 
 :root {
     --bg-color: #050505;
@@ -22,6 +21,44 @@ body {
 /* Streamlit Overrides */
 .stApp {
     background-color: var(--bg-color);
+}
+
+.stApp h1,
+.stApp h2,
+.stApp h3,
+.stApp h4,
+.stApp [data-testid="stWidgetLabel"] label,
+.stApp [data-testid="stWidgetLabel"] p,
+.stApp [data-testid="stMarkdownContainer"] p,
+.stApp [data-testid="stMarkdownContainer"] li,
+.stApp button[data-baseweb="tab"][aria-selected="false"] p,
+.brand-text {
+    color: #f5f5f7 !important;
+}
+
+.stApp [data-testid="stAlert"] [data-testid="stMarkdownContainer"] p {
+    color: #0f2a44 !important;
+}
+
+.stApp button,
+.stApp button p,
+.stApp [data-testid="stMetricDelta"],
+.stApp [data-testid="stMetricDelta"] * {
+    color: #f5f5f7 !important;
+}
+
+.stApp [data-testid^="stBaseButton"],
+.stApp .stButton button,
+.stApp .stDownloadButton button {
+    background-color: #1c1c1e !important;
+    border: 1px solid rgba(255, 255, 255, 0.3) !important;
+    color: #f5f5f7 !important;
+}
+
+.stApp [data-testid^="stBaseButton"] *,
+.stApp .stButton button *,
+.stApp .stDownloadButton button * {
+    color: #f5f5f7 !important;
 }
 
 /* Sidebar */
@@ -150,4 +187,9 @@ h1, h2, h3 {
     font-size: 0.9rem;
     color: var(--text-secondary);
     line-height: 1.5;
+}
+
+[data-testid="stMarkdownContainer"] li {
+    line-height: 1.6 !important;
+    margin-bottom: 4px;
 }
