@@ -8,16 +8,23 @@ evaluated on districts it has never seen.
 ![Python](https://img.shields.io/badge/Python-3.10%2B-blue)
 ![License](https://img.shields.io/badge/code-MIT-green)
 
+![UrbanSight AI demo](readme_assets/demo.gif)
+*Live dashboard walkthrough: zoomable India map, in-map district search, single-district zoom, and live Sentinel-2 heatmap layers.*
+
 ![District sprawl-risk map](readme_assets/risk_map.png)
-*District map from the dashboard (shipped legacy statistics; regenerate with `make pipeline`).*
+*District map overview (shipped legacy statistics; regenerate with `make pipeline`).*
 
 ## What it does
 
-- Compares 640 Indian districts on vegetation (NDVI), built-up signal (NDBI) and a 0-100 sprawl score,
-  on a choropleth map, ranking table and side-by-side comparison, with PDF reports per district.
-- Runs a live satellite scan for any district: downloads Sentinel-2 L2A imagery from Microsoft Planetary
-  Computer, mosaics and clips it, masks clouds, and shows NDVI, NDBI, a rule-based sprawl mask and
-  (optionally) an ML land-cover map.
+- Starts on an **India Overview** (no district pre-selected) with 640 Indian districts on a zoomable,
+  searchable Leaflet map (`folium` + `streamlit-folium`), with Dark / Street / Satellite basemaps,
+  in-map district search, hover tooltips, and click-to-select.
+- Zooms into any selected district (via the sidebar dropdown or clicking on the map) and overlays
+  live pixel-level Sentinel-2 heatmaps directly inside the district boundary (**Sprawl Intensity
+  (NDBI − NDVI)**, **Sprawl Hotspots (Rule Mask)**, **Vegetation (NDVI)**, **Built-up (NDBI)**,
+  and optional **ML Land Cover**).
+- Compares districts side-by-side on vegetation (NDVI), built-up signal (NDBI), and a 0-100 sprawl
+  score, with a ranking table and PDF reports per district.
 - Includes a Random Forest land-cover classifier (built-up / vegetation / bare / water) trained against ESA
   WorldCover and evaluated on **held-out districts**, plus a district-level validation against WorldCover.
 
@@ -88,8 +95,8 @@ NDBI > 0.05 and NDVI < 0.3`.
 | --- | --- |
 | Offset removal, cloud masking, mosaicking, clipping, indices | Unit-tested on synthetic GeoTIFF scenes (including mixed baselines and tile borders) |
 | WorldCover alignment across CRSs, window sampling, district-level split, training, saving, prediction | Unit-tested end to end on synthetic data |
-| Dashboard | Headless smoke tests (ranking, duplicate names, comparison mode) |
-| STAC search / signing against Planetary Computer | Collection IDs and the WorldCover `map` asset name checked against the catalogue; the live queries themselves have not been run yet |
+| Dashboard | Headless smoke tests (unselected overview, ranking, duplicate names, comparison mode) + live browser check of zoom/search/click and Sentinel-2 heatmap overlay |
+| STAC search / signing against Planetary Computer | Sentinel-2 L2A live scan tested in the dashboard (`Chandigarh`, `Agra`); full 640-district `pipeline.py` & `validate.py` batch runs have not been executed yet |
 | Classifier accuracy on real India imagery | **Not yet measured** (see Results) |
 | `src/district_stats.csv` (shipped statistics) | Legacy file of unknown method; kept so the app works out of the box, flagged in the UI |
 
