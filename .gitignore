@@ -13,9 +13,16 @@ venv/
 .DS_Store
 Thumbs.db
 
-# Data
+# Data: the full shapefile and training samples stay local; the small simplified GeoJSON is committed
 data/*
 !data/.gitkeep
+!data/districts_simplified.geojson
+!data/LICENSE-DATA.md
 *.shp
 *.shx
 *.dbf
+*.bak
+
+# Local outputs
+output/
+.streamlit/secrets.toml

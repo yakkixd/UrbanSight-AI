@@ -19,6 +19,11 @@ def calculate_ndbi(swir, nir):
     return _normalized_difference(swir, nir)
 
 
+def calculate_mndwi(green, swir):
+    """Modified NDWI (water): (Green - SWIR) / (Green + SWIR)."""
+    return _normalized_difference(green, swir)
+
+
 def normalize(arr):
     arr = np.asarray(arr, dtype=float)
     finite = arr[np.isfinite(arr)]

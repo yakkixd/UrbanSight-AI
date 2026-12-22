@@ -9,9 +9,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
 
 from analysis import summarize_scan
-from config import STATS_PATH, get_shapefile_path
-from data_loader import clean_district_stats
+from config import LEGACY_STATS_PATH, get_shapefile_path
+from data_loader import add_identifiers, clean_district_stats, select_district
 from indices import calculate_ndbi, calculate_ndvi, normalize, sprawl_mask
+from ranking import rank_summary
 from reporting import generate_pdf
 
 
@@ -67,11 +68,53 @@ class StatsTest(unittest.TestCase):
             clean_district_stats(pd.DataFrame({"d_name": ["A"], "mean_ndvi": [0.1]}))
 
     def test_shipped_csv_is_clean(self):
-        out = clean_district_stats(pd.read_csv(STATS_PATH))
-        self.assertFalse(out["d_name"].duplicated().any())
+        out = clean_district_stats(pd.read_csv(LEGACY_STATS_PATH))
+        self.assertFalse(out["district_id"].duplicated().any())
         self.assertFalse(out["d_name"].isna().any())
         self.assertTrue(out["sprawl_risk"].between(0, 100).all())
-        self.assertEqual(len(out), 634)
+        # every district is kept: shared names are no longer merged
+        self.assertEqual(len(out), 640)
+
+    def test_shared_names_stay_separate_with_state_in_label(self):
+        out = clean_district_stats(pd.read_csv(LEGACY_STATS_PATH))
+        self.assertEqual(int((out["d_name"] == "Bilaspur").sum()), 2)
+        labels = set(out.loc[out["d_name"] == "Bilaspur", "label"])
+        self.assertEqual(labels, {"Bilaspur (Chhattisgarh)", "Bilaspur (Himachal Pradesh)"})
+        self.assertIn("Agra", set(out["label"]))  # unique names are left alone
+
+    def test_ids_keep_duplicates_apart(self):
+        raw = pd.DataFrame(
+            {
+                "pc11_s_id": ["22", "02"],
+                "pc11_d_id": ["001", "002"],
+                "d_name": ["Bilaspur", "Bilaspur"],
+                "mean_ndvi": [0.2, 0.6],
+                "mean_ndbi": [0.1, -0.2],
+                "sprawl_risk": [30, 2],
+            }
+        )
+        out = clean_district_stats(raw)
+        self.assertEqual(len(out), 2)
+        hp = select_district(add_identifiers(raw), label="Bilaspur (Himachal Pradesh)")
+        self.assertEqual(float(hp["mean_ndvi"].iloc[0]), 0.6)
+
+
+class RankingTest(unittest.TestCase):
+    def test_top_district_exceeds_everyone_else(self):
+        values = pd.Series([5.0, 10.0, 20.0, 40.0])
+        r = rank_summary(values, 40.0)
+        self.assertEqual(r["rank"], 1)
+        self.assertAlmostEqual(r["percent_lower"], 75.0)  # was reported as 0% before the fix
+
+    def test_lowest_district(self):
+        r = rank_summary(pd.Series([5.0, 10.0, 20.0]), 5.0)
+        self.assertEqual(r["rank"], 3)
+        self.assertEqual(r["percent_lower"], 0.0)
+
+    def test_ignores_missing_and_handles_nan_value(self):
+        values = pd.Series([1.0, np.nan, 3.0])
+        self.assertEqual(rank_summary(values, 3.0)["total"], 2)
+        self.assertIsNone(rank_summary(values, np.nan))
 
 
 class ScanSummaryTest(unittest.TestCase):
@@ -82,7 +125,8 @@ class ScanSummaryTest(unittest.TestCase):
         stats = summarize_scan(ndvi, ndbi, slums)
         self.assertAlmostEqual(stats["mean_ndvi"], 0.3)
         self.assertAlmostEqual(stats["mean_ndbi"], 0.2)
-        self.assertAlmostEqual(stats["sprawl_fraction"], 0.5)
+        # fraction is taken over valid pixels only (NaN/cloud pixels are not "not sprawl")
+        self.assertAlmostEqual(stats["sprawl_fraction"], 1.0)
 
     def test_summary_all_nan(self):
         ndvi = np.full((2, 2), np.nan)

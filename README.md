@@ -1,134 +1,143 @@
-# 🏙️ UrbanSight AI
+# UrbanSight AI
 
-### Monitoring Urban Sprawl & Environmental Health in India
+**District-level urban-sprawl screening for India from Sentinel-2 satellite imagery.**
+A Streamlit dashboard, a reproducible statistics pipeline, and a land-cover classifier that is
+evaluated on districts it has never seen.
 
-![Python](https://img.shields.io/badge/Python-3.8%2B-blue)
-![Streamlit](https://img.shields.io/badge/Streamlit-App-FF4B4B)
-![License](https://img.shields.io/badge/License-MIT-green)
-![Status](https://img.shields.io/badge/Status-Active-success)
+![tests](https://github.com/yakkixd/UrbanSight-AI/actions/workflows/tests.yml/badge.svg)
+![Python](https://img.shields.io/badge/Python-3.10%2B-blue)
+![License](https://img.shields.io/badge/code-MIT-green)
 
-**UrbanSight AI** is a geospatial analytics platform designed to monitor urbanization trends, assess vegetation loss, and identify potential high-risk sprawl areas across Indian districts. By leveraging satellite imagery (Sentinel-2) and spectral indices (NDVI, NDBI), it provides actionable insights for urban planners and researchers.
+![District sprawl-risk map](readme_assets/risk_map.png)
+*District map from the dashboard (shipped legacy statistics; regenerate with `make pipeline`).*
 
----
+## What it does
 
-## 🌟 Key Features
+- Compares 640 Indian districts on vegetation (NDVI), built-up signal (NDBI) and a 0-100 sprawl score,
+  on a choropleth map, ranking table and side-by-side comparison, with PDF reports per district.
+- Runs a live satellite scan for any district: downloads Sentinel-2 L2A imagery from Microsoft Planetary
+  Computer, mosaics and clips it, masks clouds, and shows NDVI, NDBI, a rule-based sprawl mask and
+  (optionally) an ML land-cover map.
+- Includes a Random Forest land-cover classifier (built-up / vegetation / bare / water) trained against ESA
+  WorldCover and evaluated on **held-out districts**, plus a district-level validation against WorldCover.
 
-### 1. 🗺️ Interactive Dashboard
-- **District-Level Insights**: Explore a centroid risk map of India with district-wise analysis.
-- **Risk Assessment**: District risk scoring and ranking from geospatial indicators.
-- **Drill-Down Capability**: Pick any district (e.g., *Agra*, *Bangalore*) from the selector to view localized stats and side-by-side comparison.
+**Intended use:** a first-pass screen to decide which districts deserve a closer look. It is a student
+research prototype, not a planning or regulatory tool.
 
-### 2. 🛰️ Spectral Analysis
-- **NDVI (Green Cover)**: Quantifies vegetation density to monitor deforestation and green spaces.
-- **NDBI (Urban Build-up)**: Detects concrete structures and urban density.
-- **Slum & Sprawl Detection**: Identifies areas with high build-up and low vegetation, indicating unplanned growth.
+## How it works
 
-### 3. 📈 Predictive Modeling
-- **Growth Projections**: Simulates urban expansion scenarios over the next 5 years based on current sprawl risk rates.
-- **Historic Trends**: (Planned) Analysis of historical changes to predict future patterns.
-
----
-
-## 📂 Dataset Source
-
-The core geospatial boundaries for this project are sourced from the **IndiaAI Datasets** portal.
-
-- **Dataset Name**: 2011 Population Census District Polygon Geometries
-- **Source**: [IndiaAI - AIKosh](https://aikosh.indiaai.gov.in/home/datasets/details/2011_population_census_district_polygon_geometries.html)
-- **Description**: Polygon geometries for Indian districts based on the 2011 Census.
-
-> **⚠️ Data Setup Required**: 
-> Due to file size limits, the shapefiles are not stored in this repository. 
-> 1. Download the shapefile from the link above.
-> 2. Extract the files (`.shp`, `.shx`, `.dbf`, etc.).
-> 3. Place them in the `data/` directory at the project root.
-> 4. Rename the main file to `district.shp`. To use another location, set `URBANSIGHT_SHAPEFILE=/path/to/district.shp`.
-
----
-
-## 🛠️ Tech Stack
-
-- **Core**: Python 3.9+
-- **Geospatial**: `geopandas`, `rasterio`, `shapely`
-- **Satellite Data**: `pystac-client`, `planetary-computer` (Microsoft)
-- **Visualization**: `streamlit`, `altair`, `matplotlib`
-- **Data Processing**: `pandas`, `numpy`, `scipy`
-
----
-
-## 🚀 Installation & Setup
-
-### Prerequisites
-- Python installed (recommended: 3.9 or higher).
-- A [Microsoft Planetary Computer](https://planetarycomputer.microsoft.com/) account (optional, for fetching live Sentinel data).
-
-### Steps
-
-1. **Clone the Repository**
-   ```bash
-   git clone https://github.com/yakkixd/UrbanSight-AI.git
-   cd UrbanSight-AI
-   ```
-
-2. **Install Dependencies**
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-3. **Prepare Data**
-   Ensure your `data/` directory looks like this:
-   ```
-   UrbanSight-AI/
-   ├── data/
-   │   ├── district.shp  <-- REQUIRED
-   │   ├── district.shx
-   │   ├── district.dbf
-   │   └── ...
-   ```
-
-4. **Run the App**
-   ```bash
-   streamlit run src/app.py
-   ```
-
-### Configuration
-All settings are optional environment variables:
-
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `URBANSIGHT_SHAPEFILE` | `data/district.shp` | District boundary shapefile |
-| `URBANSIGHT_STATS_PATH` | `src/district_stats.csv` | District NDVI/NDBI/risk statistics |
-| `URBANSIGHT_DATA_DIR` | `data/` | Default data directory |
-| `URBANSIGHT_DATE_RANGE` | `2023-01-01/2023-05-30` | Default Sentinel-2 search window |
-| `URBANSIGHT_CLOUD_COVER` | `10` | Maximum cloud cover (%) |
-| `URBANSIGHT_SCALE` | `0.2` | Downscale factor for raster reads |
-
-### Command-line scan
-```bash
-python src/analysis.py --district Mahesana --out output --date-range 2023-01-01/2023-05-30
+```
+Census district polygons ──┐
+                           ├─> scan_district ─> offset fix ─> SCL cloud mask ─> clip to district
+Sentinel-2 L2A (STAC) ─────┘                                                        │
+                                                       ┌────────────────────────────┤
+                                               NDVI / NDBI / rule mask      ML land-cover (RF)
+                                                       └──────────────┬─────────────┘
+                                         pipeline.py ─> district_stats_v2.csv ─> validate.py ─> app.py
 ```
 
-### Tests
+Things done deliberately (each has a unit test):
+
+| Problem | What the code does |
+| --- | --- |
+| Sentinel-2 baseline ≥ 04.00 adds +1000 to every value, biasing NDVI/NDBI | Subtracts it per scene (decided by `s2:processing_baseline`), keeps 0 as no-data |
+| Clouds / shadows | Masks with the Scene Classification Layer; reports `valid_fraction` so low coverage is visible |
+| Shared district names (two Bilaspurs, two Aurangabads) | Keys everything on census state + district id; the UI shows "Bilaspur (Chhattisgarh)" |
+| "Sprawl" mask also flags bare soil | ML classifier separates bare ground from built-up; the dashboard says so |
+| Silent "Stable" for missing data | Missing stays missing; the map shows it grey |
+
+## Quick start
+
 ```bash
+git clone https://github.com/yakkixd/UrbanSight-AI.git
+cd UrbanSight-AI
+pip install -r requirements.txt
+streamlit run src/app.py        # works immediately: simplified boundaries are bundled
 python -m unittest discover -s tests -v
 ```
 
-### Data notes and limitations
-- `src/district_stats.csv` is a single-period snapshot; duplicate district names (for example
-  Aurangabad, Bilaspur) are averaged because the file has no state column. Blank rows are dropped.
-- The sprawl risk score is a 0-100 composite supplied in the CSV. Its exact component weights are
-  not recorded in this repository and should be documented when the batch scoring pipeline is added.
-- Satellite scans currently do not mask clouds; add Sentinel-2 SCL cloud masking before relying
-  on live scan values for reporting.
-- Trend and forecast charts were removed because no historical data exists; the dashboard only
-  shows measured values and district rankings.
+For full-resolution scans, download the district shapefile from
+[IndiaAI AIKosh](https://aikosh.indiaai.gov.in/home/datasets/details/2011_population_census_district_polygon_geometries.html),
+put it in `data/` as `district.shp` (with `.shx`, `.dbf`, `.prj`), or set `URBANSIGHT_SHAPEFILE`.
 
----
+## Reproducing the analysis (needs internet)
 
-## 📄 License
+```bash
+make collect     # Sentinel-2 (2021) pixels labelled with ESA WorldCover (2021)
+make train       # fit; evaluate on unseen districts -> reports/metrics.md, models/landcover_rf.joblib
+make pipeline    # district statistics, resumable -> data/district_stats_v2.csv
+make validate    # agreement with WorldCover -> reports/district_validation.md
+```
 
-This project is open-source and available under the [MIT License](LICENSE).
+**Sprawl score** (as computed by `src/pipeline.py`): `sprawl_risk = 100 × share of usable pixels with
+NDBI > 0.05 and NDVI < 0.3`.
 
----
+### Results
 
-*Built with ❤️ for Urban Sustainability.*
+> **Not filled in yet.** The numbers below must come from a real run of the commands above.
+> After running them, paste the tables from `reports/metrics.md` and `reports/district_validation.md` here.
+
+| | Threshold rule | Random Forest |
+| --- | --- | --- |
+| Built-up F1 on held-out districts | _run `make train`_ | _run `make train`_ |
+| Spearman vs WorldCover (district level) | _run `make validate`_ | _run `make validate`_ |
+
+## What is and is not verified
+
+| Component | Status |
+| --- | --- |
+| Offset removal, cloud masking, mosaicking, clipping, indices | Unit-tested on synthetic GeoTIFF scenes (including mixed baselines and tile borders) |
+| WorldCover alignment across CRSs, window sampling, district-level split, training, saving, prediction | Unit-tested end to end on synthetic data |
+| Dashboard | Headless smoke tests (ranking, duplicate names, comparison mode) |
+| STAC search / signing against Planetary Computer | Collection IDs and the WorldCover `map` asset name checked against the catalogue; the live queries themselves have not been run yet |
+| Classifier accuracy on real India imagery | **Not yet measured** (see Results) |
+| `src/district_stats.csv` (shipped statistics) | Legacy file of unknown method; kept so the app works out of the box, flagged in the UI |
+
+## Limitations
+
+- A scan uses one scene (the least cloudy), not a composite, and covers only the part of the district that scene
+  leaves clear. Check `valid_fraction`.
+- WorldCover labels are themselves a model product, so classifier scores measure agreement with WorldCover, not
+  field truth. The dashboard's "Critical / Warning / Stable" bands are display thresholds, not validated cut-offs.
+- Boundaries are 2011 Census polygons with up to ~1 km error; the bundled GeoJSON is further simplified.
+- No time series: there are no trend or forecast charts because there is only one period of data.
+
+## Configuration
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `URBANSIGHT_SHAPEFILE` | `data/district.shp`, else bundled GeoJSON | District boundaries |
+| `URBANSIGHT_STATS_PATH` | `data/district_stats_v2.csv` if present, else legacy CSV | District statistics |
+| `URBANSIGHT_MODEL_PATH` | `models/landcover_rf.joblib` | Trained classifier |
+| `URBANSIGHT_DATE_RANGE` | `2023-01-01/2023-05-30` | Default scan window |
+| `URBANSIGHT_CLOUD_COVER` | `10` | Max scene cloud cover (%) |
+| `URBANSIGHT_SCALE` | `0.2` | Downscale factor for raster reads (0.2 ≈ 50 m pixels) |
+
+## Deploying (Streamlit Community Cloud)
+
+1. Push the repo to GitHub (keep `models/landcover_rf.joblib` under 100 MB if you commit it).
+2. On share.streamlit.io choose the repo, branch `main`, main file `src/app.py`.
+3. The bundled GeoJSON is used automatically. Live scans of very large districts can exceed the free tier's
+   memory; lower `URBANSIGHT_SCALE` (e.g. `0.1`) in the app's secrets/environment if that happens.
+
+## Project layout
+
+```
+src/app.py             Streamlit dashboard
+src/analysis.py        scan_district(): download, mosaic, clip, clean
+src/sentinel_client.py STAC access, tile reading and mosaicking
+src/preprocessing.py   baseline offset + SCL mask (pure functions)
+src/pipeline.py        reproducible district statistics
+src/validate.py        district-level validation vs WorldCover
+src/landcover/         labels, features, window sampling, model, collection
+src/train_landcover.py collect / train CLI
+tests/                 unit tests on synthetic data + app smoke tests (run in CI)
+```
+
+## Data, licences and citations
+
+- Code: MIT (see `LICENSE`).
+- Boundaries: 2011 Census district polygons via IndiaAI AIKosh, derived from SHRUG; **CC BY-NC-SA 4.0**.
+  See `data/LICENSE-DATA.md`. Asher, Lunt, Matsuura & Novosad (2021), *The World Bank Economic Review* 35(4).
+- Imagery: Copernicus Sentinel-2 L2A via Microsoft Planetary Computer.
+- Labels: ESA WorldCover 2021 (v200), CC BY 4.0.
